@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arbre de Parenté • SVT 3e (3 Niveaux)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --emerald: #047857;
+      --violet: #6d28d9;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(155deg, #f8fafc 0%, #f0fdf4 52%, #f5f3ff 100%);
+      color: var(--ink);
+    }
+
+    .panel {
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+    }
+
+    /* Boules de cristal compactes */
+    .dragon-ball {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      background: radial-gradient(circle at 32% 30%, #f1f5f9 0%, #e2e8f0 70%, #cbd5e1 100%);
+      border: 1.5px solid #cbd5e1;
+      opacity: 0.45;
+      filter: grayscale(1);
+    }
+
+    .dragon-ball.unlocked {
+      opacity: 1;
+      filter: grayscale(0);
+      background: radial-gradient(circle at 30% 28%, #fef08a 0%, #fbbf24 45%, #f59e0b 85%, #d97706 100%);
+      border-color: #fde68a;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.6), inset -2px -2px 5px rgba(217, 119, 6, 0.35);
+      animation: popBall 0.45s ease;
+    }
+
+    @keyframes popBall {
+      0% { transform: scale(0.75); }
+      60% { transform: scale(1.22); }
+      100% { transform: scale(1); }
+    }
+
+    /* Boutons de niveau */
+    .level-btn {
+      border: 1.5px solid #e2e8f0;
+      background: #f8fafc;
+      color: #475569;
+      border-radius: 12px;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .level-btn:hover { border-color: #cbd5e1; background: #fff; }
+    .level-btn.active {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+
+    /* Cellules tableau */
+    .trait-btn {
+      width: 42px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.95rem;
+      color: #94a3b8;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .trait-btn:hover:not(:disabled) { border-color: #64748b; background: #fff; }
+    .trait-btn.yes { background: #ecfdf5; border-color: #10b981; color: #047857; }
+    .trait-btn.no { background: #fff1f2; border-color: #fb7185; color: #e11d48; }
+    .trait-btn.locked { cursor: default; opacity: 0.92; }
+
+    /* Jetons */
+    .token {
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      background: #fff;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px 4px 4px;
+    }
+    .token:hover:not(:disabled) { border-color: #8b5cf6; transform: translateY(-1px); }
+    .token.selected {
+      border-color: #6d28d9;
+      background: #f5f3ff;
+      box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.18);
+    }
+    .token.placed { opacity: 0.35; cursor: default; transform: none; }
+
+    /* Slots sur l'arbre */
+    .tree-slot {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      border-radius: 12px;
+      border: 1.5px dashed #94a3b8;
+      background: rgba(255, 255, 255, 0.94);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      padding: 3px 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #64748b;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+    }
+    .tree-slot:hover { border-color: #6d28d9; background: #f5f3ff; }
+    .tree-slot.trait-slot {
+      border-radius: 999px;
+      border-color: #a78bfa;
+      background: rgba(245, 243, 255, 0.96);
+      color: #6d28d9;
+      padding: 2px 8px;
+      font-size: 0.67rem;
+      white-space: nowrap;
+    }
+    .tree-slot.filled {
+      border-style: solid;
+      border-color: #10b981;
+      background: #ecfdf5;
+      color: #065f46;
+      gap: 2px;
+    }
+    .tree-slot.filled.trait-slot {
+      border-color: #6d28d9;
+      background: #ede9fe;
+      color: #4c1d95;
+    }
+    .tree-slot.error {
+      animation: shake 0.38s ease;
+      border-color: #e11d48;
+      background: #fff1f2;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translate(-50%, -50%) translateX(0); }
+      25% { transform: translate(-50%, -50%) translateX(-5px); }
+      75% { transform: translate(-50%, -50%) translateX(5px); }
+    }
+
+    #confetti-canvas {
+      position: fixed; inset: 0; width: 100vw; height: 100vh;
+      pointer-events: none; z-index: 60;
+    }
+  </style>
+</head>
+<body class="p-2.5 sm:p-4">
+
+  <canvas id="confetti-canvas"></canvas>
+
+  <main class="max-w-5xl mx-auto space-y-3">
+
+    <!-- En-tête compact -->
+    <header class="panel px-4 py-3 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            SVT 3e
+          </span>
+          <h1 class="text-base sm:text-lg font-black text-slate-800">
+            Classification &amp; Arbre de Parenté
+          </h1>
+        </div>
+
+        <!-- 7 Boules de Cristal -->
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-bold text-slate-500 hidden sm:inline" id="ball-label">0 / 7 boules</span>
+          <div class="flex items-center gap-1" id="dragon-balls-bar"></div>
+        </div>
+      </div>
+
+      <!-- Sélecteur des 3 niveaux + onglets étape 1/2 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <div class="flex flex-wrap items-center gap-1.5" id="level-selector">
+          <button class="level-btn active" data-level="1">1. Découverte (4 animaux)</button>
+          <button class="level-btn" data-level="2">2. Confirmé (6 animaux)</button>
+          <button class="level-btn" data-level="3">3. Expert (Défi indices)</button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="tab-step-1" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer">
+            1. Tableau
+          </button>
+          <button id="tab-step-2" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-50 text-slate-400 border border-slate-200 cursor-not-allowed" disabled>
+            2. Arbre
+          </button>
+          <span id="error-badge" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200">
+            Erreurs : <span id="error-count">0</span>
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Bandeau de retour compact -->
+    <div id="feedback" class="hidden px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border flex items-center gap-2"></div>
+
+    <!-- ÉTAPE 1 : TABLEAU -->
+    <section id="step-1" class="panel p-3.5 sm:p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-800" id="step1-title">Étape 1 : Complète le tableau de caractères</h2>
+          <p class="text-xs text-slate-500" id="step1-desc">Clique sur chaque case : <span class="font-bold text-slate-600">?</span> → <span class="font-bold text-emerald-600">✓ Oui</span> → <span class="font-bold text-rose-500">✕ Non</span>.</p>
+        </div>
+        <button id="btn-check-table" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors">
+          Vérifier ✓
+        </button>
+        <button id="btn-go-step2" class="hidden px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors">
+          Passer à l'arbre →
+        </button>
+      </div>
+
+      <!-- Indices pour le niveau 3 -->
+      <div id="expert-clues" class="hidden bg-violet-50 border border-violet-200 rounded-xl px-3.5 py-2.5 text-xs text-violet-900 space-y-1">
+        <div class="font-extrabold">Indices du paléontologue (complète les cases manquantes) :</div>
+        <ul class="list-disc list-inside space-y-0.5 text-[11px] sm:text-xs">
+          <li>Tous ces animaux possèdent un squelette interne (<strong>Vertèbres</strong>).</li>
+          <li>La <strong>Tortue</strong> et le <strong>Lézard</strong> ont un <strong>Amnios</strong>, mais ni plumes ni poils.</li>
+          <li>La <strong>Mésange</strong> (oiseau) partage les <strong>Plumes</strong> avec aucun autre animal du tableau, mais a bien un <strong>Amnios</strong>.</li>
+          <li>Seul le <strong>Chat</strong> possède des <strong>Poils</strong>.</li>
+        </ul>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full border-separate" style="border-spacing: 0 6px; min-width: 540px;">
+          <thead id="matrix-head"></thead>
+          <tbody id="matrix-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ÉTAPE 2 : ARBRE -->
+    <section id="step-2" class="hidden panel p-3.5 sm:p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-800">Étape 2 : Construis l'arbre de parenté</h2>
+          <p class="text-xs text-slate-500">1. Sélectionne un jeton. 2. Clique sur son emplacement sur l'arbre.</p>
+        </div>
+        <button id="btn-reset-level" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-600 cursor-pointer">
+          Recommencer ce niveau ↺
+        </button>
+      </div>
+
+      <!-- Rappel compact du tableau validé -->
+      <details open class="bg-emerald-50/60 border border-emerald-200 rounded-xl overflow-hidden">
+        <summary class="px-3 py-1.5 text-xs font-extrabold text-emerald-800 cursor-pointer select-none">
+          Tableau validé (cliquer pour masquer / afficher)
+        </summary>
+        <div class="overflow-x-auto px-2 pb-2">
+          <table class="w-full text-[11px] border-collapse" id="recap-matrix"></table>
+        </div>
+      </details>
+
+      <!-- Jetons compacts -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
+        <div class="flex flex-wrap items-center gap-1.5" id="animal-tokens"></div>
+        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/80" id="trait-tokens"></div>
+      </div>
+
+      <!-- Arbre compact SVG -->
+      <div class="relative w-full mx-auto bg-gradient-to-b from-slate-50 to-emerald-50/40 rounded-2xl border border-slate-200 overflow-hidden" id="tree-stage" style="max-width: 880px; aspect-ratio: 16 / 7.8;">
+        <svg id="tree-svg" viewBox="0 0 880 430" class="w-full h-full block"></svg>
+        <div id="tree-slots" class="absolute inset-0"></div>
+      </div>
+    </section>
+
+    <!-- Modale victoire -->
+    <div id="victory-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="panel max-w-sm w-full p-6 text-center space-y-3">
+        <div class="text-4xl">🏆</div>
+        <h2 class="text-xl font-black text-slate-800" id="victory-title">Niveau validé !</h2>
+        <p class="text-sm font-semibold text-amber-600">Les 7 Boules de Cristal sont réunies.</p>
+        <p class="text-xs text-slate-500" id="victory-sub"></p>
+        <div class="flex justify-center gap-1.5 py-1" id="victory-balls"></div>
+        <div class="flex gap-2 pt-2">
+          <button id="btn-modal-replay" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">
+            Rejouer
+          </button>
+          <button id="btn-modal-next" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer">
+            Niveau suivant →
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // Chemins vers les 6 images locales
+    const ANIMAL_PHOTOS = {
+      requin: 'requin.jpg',
+      grenouille: 'grenouille.jpg',
+      tortue: 'tortue.jpg',
+      lezard: 'lezard.jpg',
+      oiseau: 'oiseau.jpg',
+      chat: 'chat.jpg'
+    };
+
+    function getAnimalImg(id, sizeClass = 'w-12 h-9') {
+      const name = ANIMALS_DICT[id].name;
+      return `<img src="${ANIMAL_PHOTOS[id]}" alt="${name}" class="${sizeClass} rounded-lg object-cover border border-slate-200 shrink-0" loading="lazy">`;
+    }
+
+    const ANIMALS_DICT = {
+      requin: { id: 'requin', name: 'Requin' },
+      grenouille: { id: 'grenouille', name: 'Grenouille' },
+      tortue: { id: 'tortue', name: 'Tortue' },
+      lezard: { id: 'lezard', name: 'Lézard' },
+      oiseau: { id: 'oiseau', name: 'Mésange' },
+      chat: { id: 'chat', name: 'Chat' }
+    };
+
+    const TRAITS_DICT = {
+      vertebres: { id: 'vertebres', label: 'Vertèbres', short: 'Vertèbres' },
+      membres: { id: 'membres', label: '4 membres', short: '4 membres' },
+      amnios: { id: 'amnios', label: 'Amnios', short: 'Amnios' },
+      plumes: { id: 'plumes', label: 'Plumes', short: 'Plumes' },
+      poils: { id: 'poils', label: 'Poils', short: 'Poils' }
+    };
+
+    // Configuration des 3 niveaux
+    const LEVELS = {
+      1: {
+        name: 'Découverte (4 animaux)',
+        animals: ['requin', 'grenouille', 'lezard', 'chat'],
+        traits: ['vertebres', 'membres', 'poils'],
+        matrix: {
+          requin:     { vertebres: true, membres: false, poils: false },
+          grenouille: { vertebres: true, membres: true,  poils: false },
+          lezard:     { vertebres: true, membres: true,  poils: false },
+          chat:       { vertebres: true, membres: true,  poils: true  }
+        },
+        prefilled: {},
+        showClues: false,
+        treePaths: [
+          'M 100 390 L 210 310',
+          'M 210 310 L 140 85',
+          'M 210 310 L 420 230',
+          'M 420 230 L 340 85',
+          'M 420 230 L 620 165',
+          'M 620 165 L 540 85',
+          'M 620 165 L 740 85'
+        ],
+        nodes: [[210,310],[420,230],[620,165]],
+        slots: [
+          { type: 'animal', id: 'requin', x: 16, y: 15 },
+          { type: 'animal', id: 'grenouille', x: 38.6, y: 15 },
+          { type: 'animal', id: 'lezard', x: 61.3, y: 15 },
+          { type: 'animal', id: 'chat', x: 84, y: 15 },
+          { type: 'trait', id: 'vertebres', x: 17.5, y: 81 },
+          { type: 'trait', id: 'membres', x: 35.5, y: 63 },
+          { type: 'trait', id: 'poils', x: 78, y: 31 }
+        ]
+      },
+      2: {
+        name: 'Confirmé (6 animaux)',
+        animals: ['requin', 'grenouille', 'tortue', 'lezard', 'oiseau', 'chat'],
+        traits: ['vertebres', 'membres', 'amnios', 'plumes', 'poils'],
+        matrix: {
+          requin:     { vertebres: true, membres: false, amnios: false, plumes: false, poils: false },
+          grenouille: { vertebres: true, membres: true,  amnios: false, plumes: false, poils: false },
+          tortue:     { vertebres: true, membres: true,  amnios: true,  plumes: false, poils: false },
+          lezard:     { vertebres: true, membres: true,  amnios: true,  plumes: false, poils: false },
+          oiseau:     { vertebres: true, membres: true,  amnios: true,  plumes: true,  poils: false },
+          chat:       { vertebres: true, membres: true,  amnios: true,  plumes: false, poils: true  }
+        },
+        prefilled: {},
+        showClues: false,
+        treePaths: [
+          'M 80 395 L 155 335',
+          'M 155 335 L 95 85',
+          'M 155 335 L 295 275',
+          'M 295 275 L 235 85',
+          'M 295 275 L 455 215',
+          'M 455 215 L 380 85',
+          'M 455 215 L 595 165',
+          'M 595 165 L 525 85',
+          'M 595 165 L 725 135',
+          'M 725 135 L 670 85',
+          'M 725 135 L 800 85'
+        ],
+        nodes: [[155,335],[295,275],[455,215],[595,165],[725,135]],
+        slots: [
+          { type: 'animal', id: 'requin', x: 10.8, y: 15 },
+          { type: 'animal', id: 'grenouille', x: 26.7, y: 15 },
+          { type: 'animal', id: 'tortue', x: 43.2, y: 15 },
+          { type: 'animal', id: 'lezard', x: 59.6, y: 15 },
+          { type: 'animal', id: 'oiseau', x: 76.1, y: 15 },
+          { type: 'animal', id: 'chat', x: 91, y: 15 },
+          { type: 'trait', id: 'vertebres', x: 13.5, y: 85 },
+          { type: 'trait', id: 'membres', x: 25.5, y: 71 },
+          { type: 'trait', id: 'amnios', x: 42.5, y: 57 },
+          { type: 'trait', id: 'plumes', x: 76.5, y: 27 },
+          { type: 'trait', id: 'poils', x: 89.5, y: 27 }
+        ]
+      },
+      3: {
+        name: 'Expert (Défi indices)',
+        animals: ['requin', 'grenouille', 'tortue', 'lezard', 'oiseau', 'chat'],
+        traits: ['vertebres', 'membres', 'amnios', 'plumes', 'poils'],
+        matrix: {
+          requin:     { vertebres: true, membres: false, amnios: false, plumes: false, poils: false },
+          grenouille: { vertebres: true, membres: true,  amnios: false, plumes: false, poils: false },
+          tortue:     { vertebres: true, membres: true,  amnios: true,  plumes: false, poils: false },
+          lezard:     { vertebres: true, membres: true,  amnios: true,  plumes: false, poils: false },
+          oiseau:     { vertebres: true, membres: true,  amnios: true,  plumes: true,  poils: false },
+          chat:       { vertebres: true, membres: true,  amnios: true,  plumes: false, poils: true  }
+        },
+        prefilled: {
+          'requin-membres': false,
+          'grenouille-membres': true,
+          'tortue-poils': false
+        },
+        showClues: true,
+        treePaths: [
+          'M 80 395 L 155 335',
+          'M 155 335 L 95 85',
+          'M 155 335 L 295 275',
+          'M 295 275 L 235 85',
+          'M 295 275 L 455 215',
+          'M 455 215 L 380 85',
+          'M 455 215 L 595 165',
+          'M 595 165 L 525 85',
+          'M 595 165 L 725 135',
+          'M 725 135 L 670 85',
+          'M 725 135 L 800 85'
+        ],
+        nodes: [[155,335],[295,275],[455,215],[595,165],[725,135]],
+        slots: [
+          { type: 'animal', id: 'requin', x: 10.8, y: 15 },
+          { type: 'animal', id: 'grenouille', x: 26.7, y: 15 },
+          { type: 'animal', id: 'tortue', x: 43.2, y: 15 },
+          { type: 'animal', id: 'lezard', x: 59.6, y: 15 },
+          { type: 'animal', id: 'oiseau', x: 76.1, y: 15 },
+          { type: 'animal', id: 'chat', x: 91, y: 15 },
+          { type: 'trait', id: 'vertebres', x: 13.5, y: 85 },
+          { type: 'trait', id: 'membres', x: 25.5, y: 71 },
+          { type: 'trait', id: 'amnios', x: 42.5, y: 57 },
+          { type: 'trait', id: 'plumes', x: 76.5, y: 27 },
+          { type: 'trait', id: 'poils', x: 89.5, y: 27 }
+        ]
+      }
+    };
+
+    const STAR_LAYOUTS = {
+      1: [[50, 50]],
+      2: [[36, 50], [64, 50]],
+      3: [[50, 32], [35, 62], [65, 62]],
+      4: [[35, 35], [65, 35], [35, 65], [65, 65]],
+      5: [[50, 28], [28, 46], [72, 46], [37, 72], [63, 72]],
+      6: [[32, 32], [50, 28], [68, 32], [32, 68], [50, 72], [68, 68]],
+      7: [[50, 50], [50, 26], [30, 38], [70, 38], [30, 62], [70, 62], [50, 74]]
+    };
+
+    let currentLevel = 1;
+    let unlockedBalls = 0;
+    let matrixState = {};
+    let rowSolved = {};
+    let selectedToken = null;
+    let treeFilled = 0;
+    let errors = 0;
+
+    function renderBalls(id, count) {
+      const wrap = document.getElementById(id);
+      wrap.innerHTML = '';
+      for (let i = 1; i <= 7; i++) {
+        const d = document.createElement('div');
+        d.className = 'dragon-ball' + (i <= count ? ' unlocked' : '');
+        const stars = STAR_LAYOUTS[i]
+          .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="${i <= count ? '#dc2626' : '#94a3b8'}" />`)
+          .join('');
+        d.innerHTML = `<svg viewBox="0 0 100 100" class="w-full h-full">${stars}</svg>`;
+        wrap.appendChild(d);
+      }
+      if (id === 'dragon-balls-bar') {
+        document.getElementById('ball-label').textContent = `${count} / 7 boules`;
+      }
+    }
+
+    function showFeedback(msg, kind = 'info') {
+      const el = document.getElementById('feedback');
+      el.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border flex items-center gap-2';
+      if (kind === 'ok') el.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+      else if (kind === 'warn') el.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800');
+      else el.classList.add('bg-violet-50', 'border-violet-200', 'text-violet-800');
+      el.textContent = msg;
+    }
+
+    function loadLevel(lvl) {
+      currentLevel = lvl;
+      const cfg = LEVELS[lvl];
+      unlockedBalls = 0;
+      treeFilled = 0;
+      errors = 0;
+      selectedToken = null;
+      rowSolved = {};
+      matrixState = {};
+
+      document.querySelectorAll('.level-btn').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.level) === lvl);
+      });
+
+      document.getElementById('error-badge').classList.toggle('hidden', lvl !== 3);
+      document.getElementById('error-count').textContent = '0';
+      document.getElementById('expert-clues').classList.toggle('hidden', !cfg.showClues);
+      document.getElementById('step-1').classList.remove('hidden');
+      document.getElementById('step-2').classList.add('hidden');
+      document.getElementById('btn-check-table').classList.remove('hidden');
+      document.getElementById('btn-go-step2').classList.add('hidden');
+      document.getElementById('feedback').classList.add('hidden');
+
+      const tab2 = document.getElementById('tab-step-2');
+      tab2.disabled = true;
+      tab2.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-50 text-slate-400 border border-slate-200 cursor-not-allowed';
+
+      renderBalls('dragon-balls-bar', 0);
+      buildMatrix(cfg);
+      buildRecapMatrix(cfg);
+      buildTree(cfg);
+    }
+
+    function buildMatrix(cfg) {
+      const thead = document.getElementById('matrix-head');
+      thead.innerHTML = `<tr>
+        <th class="text-left text-[11px] font-extrabold uppercase text-slate-400 px-2 pb-1">Espèce</th>
+        ${cfg.traits.map(t => `<th class="text-center text-[11px] font-extrabold uppercase text-slate-500 px-1 pb-1">${TRAITS_DICT[t].short}</th>`).join('')}
+        <th class="text-center text-[11px] font-extrabold uppercase text-slate-400 px-2 pb-1">Statut</th>
+      </tr>`;
+
+      const tbody = document.getElementById('matrix-body');
+      tbody.innerHTML = '';
+
+      cfg.animals.forEach(aId => {
+        matrixState[aId] = {};
+        rowSolved[aId] = false;
+        const tr = document.createElement('tr');
+        tr.className = 'bg-slate-50/70';
+
+        let cells = '';
+        cfg.traits.forEach(tId => {
+          const key = `${aId}-${tId}`;
+          const hasPre = Object.prototype.hasOwnProperty.call(cfg.prefilled, key);
+          const val = hasPre ? cfg.prefilled[key] : null;
+          matrixState[aId][tId] = val;
+          const cls = val === true ? 'trait-btn yes locked' : val === false ? 'trait-btn no locked' : 'trait-btn';
+          const txt = val === true ? '✓' : val === false ? '✕' : '?';
+          cells += `<td class="text-center px-1 py-1.5 border-y border-slate-200/80">
+            <button class="${cls}" ${hasPre ? 'disabled' : ''} data-a="${aId}" data-t="${tId}">${txt}</button>
+          </td>`;
+        });
+
+        tr.innerHTML = `
+          <td class="px-2 py-1.5 rounded-l-xl border-y border-l border-slate-200/80">
+            <div class="flex items-center gap-2.5">
+              ${getAnimalImg(aId, 'w-14 h-10')}
+              <span class="font-bold text-slate-700 text-xs sm:text-sm">${ANIMALS_DICT[aId].name}</span>
+            </div>
+          </td>
+          ${cells}
+          <td class="text-center px-2 py-1.5 rounded-r-xl border-y border-r border-slate-200/80" id="st-${aId}">
+            <span class="text-[11px] font-bold text-slate-400">—</span>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('.trait-btn:not(:disabled)').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const a = btn.dataset.a, t = btn.dataset.t;
+          if (rowSolved[a]) return;
+          const cur = matrixState[a][t];
+          if (cur === null) {
+            matrixState[a][t] = true;
+            btn.className = 'trait-btn yes';
+            btn.textContent = '✓';
+          } else if (cur === true) {
+            matrixState[a][t] = false;
+            btn.className = 'trait-btn no';
+            btn.textContent = '✕';
+          } else {
+            matrixState[a][t] = null;
+            btn.className = 'trait-btn';
+            btn.textContent = '?';
+          }
+        });
+      });
+    }
+
+    function buildRecapMatrix(cfg) {
+      const table = document.getElementById('recap-matrix');
+      const head = `<tr class="text-slate-500 border-b border-emerald-200">
+        <th class="text-left py-1 px-2 font-bold">Espèce</th>
+        ${cfg.traits.map(t => `<th class="text-center py-1 px-1.5 font-bold">${TRAITS_DICT[t].short}</th>`).join('')}
+      </tr>`;
+      const rows = cfg.animals.map(aId => `
+        <tr class="border-b border-emerald-100 last:border-0">
+          <td class="py-1 px-2 font-bold text-slate-700">${ANIMALS_DICT[aId].name}</td>
+          ${cfg.traits.map(tId => {
+            const ok = cfg.matrix[aId][tId];
+            return `<td class="text-center py-1 px-1.5 font-black ${ok ? 'text-emerald-700' : 'text-rose-400'}">${ok ? '✓' : '✕'}</td>`;
+          }).join('')}
+        </tr>
+      `).join('');
+      table.innerHTML = `<thead>${head}</thead><tbody>${rows}</tbody>`;
+    }
+
+    document.getElementById('btn-check-table').addEventListener('click', () => {
+      const cfg = LEVELS[currentLevel];
+      let solvedCount = 0;
+
+      cfg.animals.forEach(aId => {
+        const exp = cfg.matrix[aId];
+        const cur = matrixState[aId];
+        const ok = cfg.traits.every(t => cur[t] === exp[t]);
+        const st = document.getElementById(`st-${aId}`);
+        if (ok) {
+          solvedCount++;
+          rowSolved[aId] = true;
+          st.innerHTML = `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-bold">✓ OK</span>`;
+        } else {
+          st.innerHTML = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[11px] font-bold">À revoir</span>`;
+        }
+      });
+
+      const targetBalls = Math.min(3, Math.floor((solvedCount / cfg.animals.length) * 3));
+      if (targetBalls > unlockedBalls) {
+        unlockedBalls = targetBalls;
+        renderBalls('dragon-balls-bar', unlockedBalls);
+      }
+
+      if (solvedCount === cfg.animals.length) {
+        unlockedBalls = 3;
+        renderBalls('dragon-balls-bar', unlockedBalls);
+        document.getElementById('btn-check-table').classList.add('hidden');
+        document.getElementById('btn-go-step2').classList.remove('hidden');
+        const tab2 = document.getElementById('tab-step-2');
+        tab2.disabled = false;
+        tab2.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-violet-50 text-violet-700 border border-violet-200 cursor-pointer';
+        showFeedback('Tableau validé ! Tu as déjà 3 Boules de Cristal. Place maintenant les espèces et les caractères sur l’arbre.', 'ok');
+      } else {
+        if (currentLevel === 3) {
+          errors++;
+          document.getElementById('error-count').textContent = errors;
+        }
+        showFeedback(`${solvedCount}/${cfg.animals.length} lignes justes. Vérifie les cases marquées « À revoir ».`, 'warn');
+      }
+    });
+
+    function buildTree(cfg) {
+      const aWrap = document.getElementById('animal-tokens');
+      aWrap.innerHTML = '';
+      const shuffledA = [...cfg.animals].sort(() => Math.random() - 0.5);
+      shuffledA.forEach(aId => {
+        const b = document.createElement('button');
+        b.className = 'token text-xs font-bold text-slate-700';
+        b.dataset.type = 'animal';
+        b.dataset.id = aId;
+        b.innerHTML = `${getAnimalImg(aId, 'w-10 h-7')}<span>${ANIMALS_DICT[aId].name}</span>`;
+        b.onclick = () => selectToken(b, 'animal', aId);
+        aWrap.appendChild(b);
+      });
+
+      const tWrap = document.getElementById('trait-tokens');
+      tWrap.innerHTML = '';
+      const shuffledT = [...cfg.traits].sort(() => Math.random() - 0.5);
+      shuffledT.forEach(tId => {
+        const b = document.createElement('button');
+        b.className = 'token text-xs font-bold text-violet-700 bg-violet-50 border-violet-200 px-3 py-1.5';
+        b.dataset.type = 'trait';
+        b.dataset.id = tId;
+        b.textContent = `+ ${TRAITS_DICT[tId].label}`;
+        b.onclick = () => selectToken(b, 'trait', tId);
+        tWrap.appendChild(b);
+      });
+
+      const svg = document.getElementById('tree-svg');
+      const paths = cfg.treePaths.map(d => `<path d="${d}" fill="none" stroke="#64748b" stroke-width="3.5" stroke-linecap="round"/>`).join('');
+      const nodes = cfg.nodes.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5.5" fill="#fff" stroke="#6d28d9" stroke-width="2.5"/>`).join('');
+      svg.innerHTML = paths + nodes + `<text x="26" y="220" fill="#94a3b8" font-size="11" font-weight="800" transform="rotate(-90 26 220)" text-anchor="middle" letter-spacing="1.5">TEMPS →</text>`;
+
+      const sWrap = document.getElementById('tree-slots');
+      sWrap.innerHTML = '';
+      cfg.slots.forEach(s => {
+        const btn = document.createElement('button');
+        btn.className = 'tree-slot' + (s.type === 'trait' ? ' trait-slot' : '');
+        btn.style.left = `${s.x}%`;
+        btn.style.top = `${s.y}%`;
+        if (s.type === 'animal') {
+          btn.style.width = cfg.animals.length === 4 ? '15%' : '11.8%';
+          btn.style.height = '19%';
+          btn.innerHTML = `<span>?</span>`;
+        } else {
+          btn.innerHTML = `<span>caractère</span>`;
+        }
+        btn.onclick = () => placeToken(btn, s);
+        sWrap.appendChild(btn);
+      });
+    }
+
+    function selectToken(btn, type, id) {
+      if (btn.classList.contains('placed')) return;
+      document.querySelectorAll('.token').forEach(x => x.classList.remove('selected'));
+      btn.classList.add('selected');
+      selectedToken = { btn, type, id };
+    }
+
+    function placeToken(slotEl, slotCfg) {
+      if (slotEl.classList.contains('filled')) return;
+      if (!selectedToken) {
+        showFeedback('Clique d’abord sur un jeton au-dessus de l’arbre.', 'warn');
+        return;
+      }
+
+      if (selectedToken.type !== slotCfg.type || selectedToken.id !== slotCfg.id) {
+        slotEl.classList.remove('error');
+        void slotEl.offsetWidth;
+        slotEl.classList.add('error');
+        if (currentLevel === 3) {
+          errors++;
+          document.getElementById('error-count').textContent = errors;
+        }
+        showFeedback('Pas ici : vérifie quel caractère est partagé par les espèces au-dessus de cette branche.', 'warn');
+        return;
+      }
+
+      slotEl.classList.add('filled');
+      selectedToken.btn.classList.remove('selected');
+      selectedToken.btn.classList.add('placed');
+      selectedToken.btn.disabled = true;
+
+      if (slotCfg.type === 'animal') {
+        slotEl.innerHTML = `${getAnimalImg(slotCfg.id, 'w-12 h-8')}<span class="text-[10px] font-bold text-emerald-800 leading-none">${ANIMALS_DICT[slotCfg.id].name}</span>`;
+      } else {
+        slotEl.innerHTML = `<span>✓ ${TRAITS_DICT[slotCfg.id].short}</span>`;
+      }
+
+      selectedToken = null;
+      treeFilled++;
+
+      const totalSlots = LEVELS[currentLevel].slots.length;
+      const newBalls = 3 + Math.min(4, Math.floor((treeFilled / totalSlots) * 4));
+      if (newBalls > unlockedBalls) {
+        unlockedBalls = newBalls;
+        renderBalls('dragon-balls-bar', unlockedBalls);
+      }
+
+      if (treeFilled === totalSlots) {
+        unlockedBalls = 7;
+        renderBalls('dragon-balls-bar', 7);
+        renderBalls('victory-balls', 7);
+        document.getElementById('victory-title').textContent = `Niveau ${currentLevel} réussi !`;
+        document.getElementById('victory-sub').textContent = currentLevel === 3
+          ? `Terminé avec ${errors} erreur(s). Bravo !`
+          : 'Tu peux passer au niveau suivant pour un défi plus complet.';
+        document.getElementById('btn-modal-next').classList.toggle('hidden', currentLevel === 3);
+        document.getElementById('victory-modal').classList.remove('hidden');
+        launchConfetti();
+      } else {
+        showFeedback('Bien placé ! Continue.', 'ok');
+      }
+    }
+
+    function launchConfetti() {
+      const c = document.getElementById('confetti-canvas');
+      const ctx = c.getContext('2d');
+      c.width = window.innerWidth;
+      c.height = window.innerHeight;
+      const colors = ['#fbbf24', '#10b981', '#7c3aed', '#3b82f6', '#f43f5e'];
+      const p = Array.from({ length: 90 }, () => ({
+        x: Math.random() * c.width, y: -20 - Math.random() * 140,
+        s: 5 + Math.random() * 6, c: colors[Math.floor(Math.random() * colors.length)],
+        vy: 2.5 + Math.random() * 3, vx: -1.5 + Math.random() * 3, r: Math.random() * 360
+      }));
+      let f = 0;
+      (function draw() {
+        ctx.clearRect(0, 0, c.width, c.height);
+        p.forEach(o => {
+          o.x += o.vx; o.y += o.vy; o.r += 5;
+          ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.r * Math.PI / 180);
+          ctx.fillStyle = o.c; ctx.fillRect(-o.s / 2, -o.s / 2, o.s, o.s * 0.65);
+          ctx.restore();
+        });
+        if (++f < 180) requestAnimationFrame(draw);
+        else ctx.clearRect(0, 0, c.width, c.height);
+      })();
+    }
+
+    // Navigation & boutons
+    document.querySelectorAll('.level-btn').forEach(b => {
+      b.addEventListener('click', () => loadLevel(Number(b.dataset.level)));
+    });
+    document.getElementById('btn-go-step2').addEventListener('click', () => {
+      document.getElementById('step-1').classList.add('hidden');
+      document.getElementById('step-2').classList.remove('hidden');
+    });
+    document.getElementById('tab-step-1').addEventListener('click', () => {
+      document.getElementById('step-2').classList.add('hidden');
+      document.getElementById('step-1').classList.remove('hidden');
+    });
+    document.getElementById('tab-step-2').addEventListener('click', () => {
+      if (!document.getElementById('tab-step-2').disabled) {
+        document.getElementById('step-1').classList.add('hidden');
+        document.getElementById('step-2').classList.remove('hidden');
+      }
+    });
+    document.getElementById('btn-reset-level').addEventListener('click', () => loadLevel(currentLevel));
+    document.getElementById('btn-modal-replay').addEventListener('click', () => {
+      document.getElementById('victory-modal').classList.add('hidden');
+      loadLevel(currentLevel);
+    });
+    document.getElementById('btn-modal-next').addEventListener('click', () => {
+      document.getElementById('victory-modal').classList.add('hidden');
+      loadLevel(currentLevel + 1);
+    });
+
+    // Lancement
+    loadLevel(1);
+  </script>
+</body>
+</html>
